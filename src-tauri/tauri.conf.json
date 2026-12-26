@@ -1,0 +1,4 @@
+{"productName":"UltimateLauncher","version":"0.1.0","identifier":"pl.ultimatelauncher.app",
+"build":{"frontendDist":"../ui"},
+"app":{"withGlobalTauri":true,"windows":[{"title":"Ultimate Launcher","width":960,"height":640}]},
+"bundle":{"active":true,"targets":["nsis"],"icon":["icons/icon.ico","icons/icon.png"]}}

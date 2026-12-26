@@ -1,0 +1,48 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><title>Ultimate Launcher</title>
+<style>
+body{margin:0;background:#17131f;color:#eee8f7;font:15px "Segoe UI",sans-serif}
+main{max-width:760px;margin:auto;padding:24px}
+input,select,button{font:inherit;background:#241d31;color:inherit;border:1px solid #3d3152;border-radius:6px;padding:8px 12px}
+button{cursor:pointer}button:hover,:focus-visible{border-color:#f2b84b}
+#play{background:#f2b84b;color:#17131f;font-weight:700;padding:12px 48px}
+.row,li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+ul{padding:0}li{padding:12px;border-bottom:1px solid #3d3152}li span{flex:1}
+li.pin{background:#33223f;border:2px solid #f2b84b;border-radius:10px}
+progress{width:100%;accent-color:#f2b84b}
+</style>
+<main><h1>Ultimate Launcher</h1>
+<div class="row"><input id="cid" placeholder="Client ID aplikacji Azure" size="38"><button id="login">Zaloguj przez Microsoft</button></div>
+<div class="row"><select id="ver"></select><select id="ram" aria-label="RAM"><option value="2048">2 GB (słaby PC)</option><option value="4096" selected>4 GB</option><option value="6144">6 GB</option></select>
+<input id="nick" placeholder="Nick offline (opcjonalnie)"></div>
+<button id="play">PLAY</button><p id="msg" role="status"></p><progress id="bar" value="0" hidden></progress>
+<h2>Multiplayer</h2><ul id="list"></ul>
+<div class="row"><input id="sn" placeholder="Nazwa"><input id="sa" placeholder="Adres"><button id="add">Dodaj serwer</button></div></main>
+<script>
+const {invoke}=window.__TAURI__.core,$=id=>document.getElementById(id),say=t=>$("msg").textContent=t;
+let edit=null;
+$("cid").value=localStorage.getItem("cid")||"";
+window.__TAURI__.event.listen("progress",({payload:[l,d,t]})=>{say(`${l}: ${d}/${t}`);$("bar").hidden=false;$("bar").max=t;$("bar").value=d});
+async function play(server){
+  $("play").disabled=true;say("Przygotowuję grę…");
+  try{await invoke("play",{version:$("ver").value,ram:+$("ram").value,offlineName:$("nick").value.trim(),server});say("Minecraft uruchomiony")}
+  catch(e){say(e)}
+  $("play").disabled=false;$("bar").hidden=true}
+$("play").onclick=()=>play(null);
+$("login").onclick=async()=>{const clientId=$("cid").value.trim();localStorage.setItem("cid",clientId);
+  try{const device=await invoke("login_start",{clientId});say(`Otwórz ${device.verification_uri} i wpisz kod ${device.user_code}`);
+  say("Zalogowano: "+await invoke("login_finish",{clientId,device}))}catch(e){say(e)}};
+function button(li,text,fn){const b=document.createElement("button");b.textContent=text;b.onclick=fn;li.append(b)}
+async function servers(){
+  const list=await invoke("server_list");$("list").replaceChildren();
+  for(const s of list){const li=document.createElement("li"),i=document.createElement("span"),st=document.createElement("small");
+    if(s.pinned)li.className="pin";
+    i.textContent=`${s.pinned?"📌 ":""}${s.name} (${s.address}) `;st.textContent="sprawdzam…";i.append(document.createElement("br"),st);li.append(i);
+    button(li,"CONNECT",()=>play(s.address));button(li,"COPY IP",()=>navigator.clipboard.writeText(s.address));
+    if(!s.pinned){button(li,"Edytuj",()=>{edit=s.id;$("sn").value=s.name;$("sa").value=s.address;$("add").textContent="Zapisz"});
+      button(li,"Usuń",async()=>{await invoke("server_delete",{id:s.id});servers()})}
+    $("list").append(li);
+    invoke("server_ping",{address:s.address}).then(p=>st.textContent=`Odpowiada: ${p.ping} ms, graczy ${p.online}/${p.max}, ${p.version}`).catch(()=>st.textContent="Brak odpowiedzi (offline lub niedostępny)")}}
+$("add").onclick=async()=>{try{await invoke("server_save",{id:edit,name:$("sn").value,address:$("sa").value.trim()});edit=null;$("sn").value=$("sa").value="";$("add").textContent="Dodaj serwer";servers()}catch(e){say(e)}};
+servers();
+invoke("versions").then(v=>v.forEach(x=>$("ver").add(new Option(x)))).catch(say);
+</script></html>
